@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.env
+.venv/
+venv/
+node_modules/
+dist/
+*.js.map
+.pytest_cache/
+.coverage
+htmlcov/
