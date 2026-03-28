@@ -1,0 +1,16 @@
+{
+  "name": "c402-cli",
+  "version": "0.1.0",
+  "description": "CLI for c402 Protocol — AI meta launchpad advisor",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "ts-node src/index.ts"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "ts-node": "^10.9.0"
+  }
+}
