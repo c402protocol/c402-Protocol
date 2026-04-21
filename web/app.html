@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>c402 Protocol — Launchpad</title>
+<link rel="icon" href="assets/logo.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0628;--ink:#f6f2ff;--dim:#8a86b8;
+    --r1:#ff3b3b;--r2:#ff8a2b;--r3:#ffe83b;--r4:#2bff7a;--r5:#3bb8ff;--r6:#a64bff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'JetBrains Mono',monospace}
+  body{
+    background:
+      radial-gradient(1000px 600px at 80% 0%, #1c1066 0%, transparent 60%),
+      radial-gradient(900px 500px at 0% 100%, #2a0f5a 0%, transparent 60%),
+      #0a0628;
+    min-height:100vh;
+  }
+  .stars{position:fixed;inset:0;pointer-events:none;z-index:0}
+  .stars canvas{display:block}
+
+  .pixel{font-family:'Press Start 2P',monospace}
+  .vt{font-family:'VT323',monospace}
+  .rainbow-text{background:linear-gradient(90deg,var(--r1),var(--r2),var(--r3),var(--r4),var(--r5),var(--r6),var(--r1));background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:slide 6s linear infinite}
+  @keyframes slide{to{background-position:300% 0}}
+
+  /* NAV */
+  nav{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:12px 24px;background:linear-gradient(180deg,rgba(10,6,40,.95),rgba(10,6,40,.6));backdrop-filter:blur(8px);border-bottom:2px solid rgba(255,255,255,.06)}
+  .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)}
+  .brand img{width:40px;height:40px;border-radius:6px;box-shadow:0 0 0 2px #000,0 0 0 4px #ff3b3b,0 0 16px rgba(255,140,40,.5);image-rendering:pixelated}
+  .brand .name{font-family:'Press Start 2P',monospace;font-size:12px}
+  .brand .tag{font-family:'VT323',monospace;font-size:15px;color:var(--r3);display:block;margin-top:3px}
+  .tabs{display:flex;gap:2px}
+  .tabs a{text-decoration:none;color:var(--ink);padding:10px 14px;font-family:'Press Start 2P',monospace;font-size:10px;border:2px solid transparent}
+  .tabs a.on{background:#0b0735;border-color:#000;box-shadow:inset 0 0 0 2px #fff;color:var(--r3)}
+  .tabs a:hover{color:var(--r3)}
+
+  .pix-btn{position:relative;display:inline-flex;align-items:center;gap:10px;padding:12px 16px;background:#0b0735;color:#fff;font-family:'Press Start 2P',monospace;font-size:10px;text-decoration:none;border:none;cursor:pointer;box-shadow:inset 0 0 0 2px #000,0 4px 0 0 #000}
+  .pix-btn.primary{background:linear-gradient(#0b0735,#0b0735) padding-box,linear-gradient(90deg,var(--r1),var(--r2),var(--r3),var(--r4),var(--r5),var(--r6),var(--r1)) border-box;background-size:auto,300% 100%;animation:slide 4s linear infinite;padding:2px}
+  .pix-btn.primary .inner{padding:10px 14px;background:#0b0735;color:#fff;display:inline-flex;align-items:center;gap:10px;font-family:'Press Start 2P',monospace;font-size:10px}
+  .pix-btn:hover{transform:translateY(-2px)}
+  .pix-btn:active{transform:translateY(2px);box-shadow:inset 0 0 0 2px #000}
+  .chev{display:inline-block;width:8px;height:8px;background:currentColor;clip-path:polygon(0 0,60% 50%,0 100%,30% 50%)}
+  .wallet{display:inline-flex;gap:8px;align-items:center;padding:8px 12px;border:2px solid #000;background:#0f0940;box-shadow:inset 0 0 0 2px var(--r4),0 3px 0 #000;font-family:'Press Start 2P',monospace;font-size:9px}
+  .wallet .dot{width:8px;height:8px;background:var(--r4);box-shadow:0 0 8px var(--r4)}
+
+  /* MAIN LAYOUT */
+  .app{position:relative;z-index:1;display:grid;grid-template-columns:280px 1fr 340px;gap:20px;padding:20px 24px;max-width:1600px;margin:0 auto}
+  @media(max-width:1200px){.app{grid-template-columns:1fr;gap:20px}}
+
+  .panel{border:3px solid #000;background:#0b0735;box-shadow:inset 0 0 0 2px rgba(255,255,255,.08),6px 6px 0 #000}
+  .panel-h{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:2px solid #000;background:#04021a}
+  .panel-h h3{font-family:'Press Start 2P',monospace;font-size:10px;margin:0;color:var(--r3)}
+  .panel-h .sub{font-family:'VT323',monospace;font-size:14px;color:var(--dim)}
+  .panel-b{padding:14px}
+
+  /* LEFT RAIL */
+  .rail .item{display:flex;align-items:center;gap:10px;padding:10px;border:2px solid #000;background:#130a4d;margin-bottom:8px;box-shadow:3px 3px 0 #000;cursor:pointer}
+  .rail .item:hover{background:#1a0e62}
+  .rail .item .ic{width:28px;height:28px;background:#04021a;border:2px solid #000;display:grid;place-items:center}
+  .rail .item .nm{font-family:'Press Start 2P',monospace;font-size:9px}
+  .rail .item .dc{font-family:'VT323',monospace;font-size:14px;color:var(--dim)}
+  .rail .divider{height:2px;background:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 12px);margin:14px 0}
+
+  .mini-meta{display:flex;flex-direction:column;gap:8px}
+  .mini-meta .m{display:flex;align-items:center;gap:10px;padding:8px;background:#04021a;border:1px solid #1a1060}
+  .mini-meta .m .k{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--r3);width:22px}
+  .mini-meta .m .t{font-family:'Press Start 2P',monospace;font-size:9px;flex:1}
+  .mini-meta .m .h{font-family:'VT323',monospace;font-size:14px;color:var(--r4)}
+
+  /* CENTER — AI SCANNER */
+  .center-stack{display:flex;flex-direction:column;gap:20px}
+
+  .scanner-hero{
+    display:grid;grid-template-columns:1.2fr .8fr;gap:18px;padding:18px;
+    border:3px solid #000;
+    background:
+      repeating-linear-gradient(45deg,rgba(255,255,255,0) 0 10px,rgba(255,255,255,.02) 10px 11px),
+      linear-gradient(180deg,#120947 0%, #0b0735 100%);
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.08),6px 6px 0 #000;position:relative;overflow:hidden;
+  }
+  .scanner-hero::before{content:"";position:absolute;top:0;left:0;right:0;height:6px;background:repeating-linear-gradient(90deg,var(--r1) 0 12px,var(--r2) 12px 24px,var(--r3) 24px 36px,var(--r4) 36px 48px,var(--r5) 48px 60px,var(--r6) 60px 72px)}
+  @media(max-width:780px){.scanner-hero{grid-template-columns:1fr}}
+  .scanner-hero h2{font-family:'Press Start 2P',monospace;font-size:20px;margin:18px 0 10px;line-height:1.4}
+  .scanner-hero p{font-family:'VT323',monospace;font-size:19px;color:#d7d1ff;margin:0 0 14px;line-height:1.4}
+  .scan-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:2px solid #000;background:#04021a;color:#fff;font-family:'Press Start 2P',monospace;font-size:8px;cursor:pointer}
+  .chip.on{background:var(--r3);color:#000}
+  .chip .dot{width:6px;height:6px;background:currentColor}
+
+  .radar{position:relative;aspect-ratio:1/1;width:100%;max-width:320px;margin:0 auto;border:2px solid #000;background:#04021a;box-shadow:4px 4px 0 #000;overflow:hidden}
+  .radar::before,.radar::after{content:"";position:absolute;inset:10%;border:1px dashed rgba(255,255,255,.1);border-radius:50%}
+  .radar::after{inset:30%}
+  .radar .ring{position:absolute;inset:50%;border-radius:50%;border:1px dashed rgba(255,255,255,.08);width:0;height:0;transform:translate(-50%,-50%)}
+  .radar .sweep{position:absolute;left:50%;top:50%;width:50%;height:2px;background:linear-gradient(90deg,var(--r4),transparent);transform-origin:0 50%;animation:sweep 3s linear infinite;box-shadow:0 0 10px var(--r4)}
+  @keyframes sweep{to{transform:rotate(360deg)}}
+  .radar .blip{position:absolute;width:10px;height:10px;transform:translate(-50%,-50%);animation:blip 2s ease-in-out infinite}
+  @keyframes blip{0%,100%{opacity:.2;transform:translate(-50%,-50%) scale(.6)}50%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+  .radar .center{position:absolute;left:50%;top:50%;width:14px;height:14px;border:2px solid #000;background:var(--r3);transform:translate(-50%,-50%);box-shadow:0 0 20px var(--r3)}
+
+  /* META LIST TABLE */
+  .meta-table{width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace;font-size:13px}
+  .meta-table th{text-align:left;padding:10px 12px;font-family:'Press Start 2P',monospace;font-size:8px;color:var(--dim);border-bottom:2px solid rgba(255,255,255,.08);background:#04021a}
+  .meta-table td{padding:12px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
+  .meta-table tr:hover td{background:rgba(255,255,255,.03)}
+  .heat{display:inline-flex;align-items:center;gap:8px}
+  .heat .bar{width:90px;height:8px;background:#04021a;border:2px solid #000;position:relative;overflow:hidden}
+  .heat .bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--r5),var(--r3),var(--r1))}
+  .heat .n{font-family:'Press Start 2P',monospace;font-size:9px;color:var(--r3);width:26px;text-align:right}
+  .status{font-family:'Press Start 2P',monospace;font-size:8px;padding:4px 6px;border:1px solid #000;background:#130a4d}
+  .status.new{background:var(--r4);color:#000}
+  .status.peak{background:var(--r1);color:#fff;animation:flash 1s steps(2) infinite}
+  @keyframes flash{50%{background:var(--r3);color:#000}}
+  .status.cool{background:var(--r5);color:#000}
+
+  /* LAUNCH FORM */
+  .launch{
+    padding:18px;border:3px solid #000;background:#0b0735;
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.08),6px 6px 0 #000;
+    position:relative;
+  }
+  .launch::before{content:"";position:absolute;top:0;left:0;right:0;height:6px;background:repeating-linear-gradient(90deg,var(--r6) 0 12px,var(--r5) 12px 24px,var(--r4) 24px 36px,var(--r3) 36px 48px,var(--r2) 48px 60px,var(--r1) 60px 72px)}
+  .launch h2{font-family:'Press Start 2P',monospace;font-size:18px;margin:14px 0 6px}
+  .launch .desc{font-family:'VT323',monospace;font-size:18px;color:#d7d1ff;margin:0 0 18px}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+  @media(max-width:640px){.form-row{grid-template-columns:1fr}}
+  .fld{display:flex;flex-direction:column;gap:6px}
+  .fld label{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--dim)}
+  .fld input,.fld textarea,.fld select{
+    font-family:'JetBrains Mono',monospace;font-size:13px;color:#fff;
+    background:#04021a;border:2px solid #000;box-shadow:inset 0 0 0 2px rgba(255,255,255,.05);
+    padding:10px 12px;outline:none;
+  }
+  .fld input:focus,.fld textarea:focus,.fld select:focus{box-shadow:inset 0 0 0 2px var(--r4)}
+  .fld textarea{min-height:70px;resize:vertical}
+  .fld .hint{font-family:'VT323',monospace;font-size:14px;color:var(--dim)}
+
+  .img-drop{
+    display:grid;grid-template-columns:80px 1fr;gap:14px;align-items:center;
+    padding:12px;border:2px dashed rgba(255,255,255,.2);background:#04021a;
+  }
+  .img-drop .preview{
+    width:80px;height:80px;background:#130a4d;border:2px solid #000;
+    display:grid;place-items:center;
+    image-rendering:pixelated;box-shadow:3px 3px 0 #000;overflow:hidden;
+  }
+  .img-drop .preview img{width:100%;height:100%;object-fit:cover}
+  .img-drop .preview .ph{font-family:'Press Start 2P',monospace;font-size:8px;color:var(--dim);text-align:center;line-height:1.4}
+
+  .curve-vis{
+    height:140px;background:#04021a;border:2px solid #000;position:relative;overflow:hidden;
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.05);
+  }
+  .curve-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:20px 20px}
+  .curve-vis svg{position:relative;width:100%;height:100%}
+  .curve-vis .cap{position:absolute;top:8px;left:10px;font-family:'Press Start 2P',monospace;font-size:8px;color:var(--r3)}
+  .curve-vis .cap2{position:absolute;bottom:8px;right:10px;font-family:'VT323',monospace;font-size:14px;color:var(--dim)}
+
+  .launch-summary{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0;
+  }
+  @media(max-width:640px){.launch-summary{grid-template-columns:1fr 1fr}}
+  .sumcard{border:2px solid #000;background:#130a4d;padding:10px;box-shadow:3px 3px 0 #000}
+  .sumcard .l{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--dim)}
+  .sumcard .v{font-family:'Press Start 2P',monospace;font-size:12px;color:var(--r3);margin-top:6px}
+
+  /* RIGHT RAIL */
+  .right-stack{display:flex;flex-direction:column;gap:20px}
+  .wallet-card{padding:14px}
+  .wallet-card .addr{font-family:'JetBrains Mono',monospace;font-size:12px;color:#d7d1ff;word-break:break-all}
+  .wallet-card .bal{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px}
+  .wallet-card .bal .v{font-family:'Press Start 2P',monospace;font-size:16px;color:var(--r3)}
+  .wallet-card .bal .u{font-family:'VT323',monospace;font-size:18px;color:var(--dim)}
+  .wallet-card .row{display:flex;gap:6px;margin-top:10px}
+
+  .activity{max-height:320px;overflow:auto}
+  .act{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.05);font-family:'JetBrains Mono',monospace;font-size:12px}
+  .act .k{font-family:'Press Start 2P',monospace;font-size:8px;padding:3px 6px;border:1px solid #000}
+  .act .k.buy{background:var(--r4);color:#000}
+  .act .k.sell{background:var(--r1);color:#fff}
+  .act .k.new{background:var(--r3);color:#000}
+  .act .k.grad{background:var(--r6);color:#fff}
+  .act .sym{font-family:'Press Start 2P',monospace;font-size:9px}
+  .act .t{margin-left:auto;font-family:'VT323',monospace;font-size:14px;color:var(--dim)}
+
+  .lead{padding:0}
+  .lead .row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.05)}
+  .lead .rk{width:20px;font-family:'Press Start 2P',monospace;font-size:9px;color:var(--r3)}
+  .lead .av{width:24px;height:24px;border:2px solid #000;image-rendering:pixelated}
+  .lead .nm{font-family:'Press Start 2P',monospace;font-size:9px;flex:1}
+  .lead .wr{font-family:'VT323',monospace;font-size:16px;color:var(--r4)}
+
+  /* MODAL */
+  .modal{position:fixed;inset:0;z-index:200;background:rgba(5,2,30,.85);display:none;align-items:center;justify-content:center;padding:20px}
+  .modal.on{display:flex}
+  .modal-box{
+    max-width:520px;width:100%;border:4px solid #000;background:#0b0735;
+    box-shadow:inset 0 0 0 3px #fff,12px 12px 0 #000;padding:24px;position:relative;
+  }
+  .modal-box::before{content:"";position:absolute;top:0;left:0;right:0;height:6px;background:repeating-linear-gradient(90deg,var(--r1) 0 12px,var(--r3) 12px 24px,var(--r4) 24px 36px,var(--r5) 36px 48px,var(--r6) 48px 60px)}
+  .modal-box h3{font-family:'Press Start 2P',monospace;font-size:16px;margin:12px 0 10px}
+  .modal-box p{font-family:'VT323',monospace;font-size:18px;color:#d7d1ff;margin:0 0 14px}
+  .modal-box .log{background:#04021a;border:2px solid #1a1060;padding:12px;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.7;min-height:180px}
+  .modal-box .log .ok{color:var(--r4)}
+
+  .close-x{position:absolute;top:10px;right:10px;width:28px;height:28px;background:var(--r1);color:#fff;border:2px solid #000;font-family:'Press Start 2P',monospace;font-size:10px;cursor:pointer;box-shadow:3px 3px 0 #000}
+
+  /* TICKER */
+  .ticker{border-top:2px solid rgba(255,255,255,.1);border-bottom:2px solid rgba(255,255,255,.1);overflow:hidden;background:#05022a;position:relative;z-index:1}
+  .ticker-track{display:flex;gap:40px;padding:10px 0;white-space:nowrap;animation:marq 40s linear infinite;font-family:'VT323',monospace;font-size:18px}
+  @keyframes marq{to{transform:translateX(-50%)}}
+  .ticker-track .up{color:var(--r4)}
+  .ticker-track .down{color:var(--r1)}
+  .ticker-track b{color:var(--r3)}
+</style>
+</head>
+<body>
+<div class="stars"><canvas id="starCanvas"></canvas></div>
+
+<nav>
+  <a class="brand" href="./index.html">
+    <img src="assets/logo.png" alt="c402"/>
+    <span>
+      <span class="name rainbow-text">c402 Protocol</span>
+      <span class="tag">// launchpad v1.4.0</span>
+    </span>
+  </a>
+  <div class="tabs">
+    <a href="#scanner" class="on">Scanner</a>
+    <a href="#launch">Launch</a>
+    <a href="index.html#trending">Board</a>
+    <a href="docs.html">Docs</a>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <button class="wallet" id="navWallet" type="button" style="cursor:pointer"><span class="dot" style="background:var(--r1);box-shadow:0 0 8px var(--r1)"></span> <span id="navWalletLabel" style="color:rgb(255,255,255)">CONNECT WALLET</span></button>
+    <a class="pix-btn primary" href="#launch"><span class="inner">+ New Coin</span></a>
+  </div>
+</nav>
+
+<div class="ticker">
+  <div class="ticker-track" id="tickerTrack"></div>
+</div>
+
+<div class="app">
+
+  <!-- LEFT RAIL -->
+  <aside class="rail">
+    <div class="panel" style="margin-bottom:16px">
+      <div class="panel-h"><h3>Watchlist</h3><span class="sub">5/10</span></div>
+      <div class="panel-b" id="watchlist"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><h3>Top Meta Now</h3><span class="sub">updated 3s</span></div>
+      <div class="panel-b">
+        <div class="mini-meta" id="miniMeta"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER -->
+  <main class="center-stack">
+    <!-- AI SCANNER -->
+    <div class="scanner-hero" id="scanner">
+      <div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="pixel" style="font-size:9px;color:var(--r3)">&gt; AGENT ONLINE</span>
+          <span class="vt" style="color:var(--dim);font-size:16px">model: c402-meta-v3 · ~1.2s inference</span>
+        </div>
+        <h2>What's the <span class="rainbow-text">meta</span> right now?</h2>
+        <p>I read 51k posts across X, Farcaster, Telegram, and on-chain flows every 90 seconds. Here's what's heating up — and what's cooling off. Click any meta to pre-fill the launch form.</p>
+        <div class="scan-controls">
+          <span class="chip on" data-f="all"><span class="dot"></span>All</span>
+          <span class="chip" data-f="new">New</span>
+          <span class="chip" data-f="peak">Peak</span>
+          <span class="chip" data-f="cool">Cooling</span>
+          <span class="chip" data-f="6h">6h window</span>
+          <span class="chip" data-f="24h">24h window</span>
+        </div>
+      </div>
+      <div>
+        <div class="radar">
+          <div class="ring" style="width:40%;height:40%"></div>
+          <div class="ring" style="width:70%;height:70%"></div>
+          <div class="ring" style="width:95%;height:95%"></div>
+          <div class="sweep"></div>
+          <div class="center"></div>
+          <div class="blip" style="left:30%;top:40%;background:var(--r1)"></div>
+          <div class="blip" style="left:70%;top:35%;background:var(--r3);animation-delay:.4s"></div>
+          <div class="blip" style="left:60%;top:70%;background:var(--r4);animation-delay:.8s"></div>
+          <div class="blip" style="left:25%;top:75%;background:var(--r5);animation-delay:1.2s"></div>
+          <div class="blip" style="left:80%;top:60%;background:var(--r6);animation-delay:1.6s"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- META TABLE -->
+    <div class="panel">
+      <div class="panel-h">
+        <h3>Emerging Narratives</h3>
+        <span class="sub">ranked by heat · <span style="color:var(--r4)">live</span></span>
+      </div>
+      <div style="overflow-x:auto">
+      <table class="meta-table">
+        <thead>
+          <tr><th>#</th><th>Narrative</th><th>Heat</th><th>Δ 6h</th><th>Creators</th><th>Mints</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody id="metaTable"></tbody>
+      </table>
+      </div>
+    </div>
+
+    <!-- LAUNCH FORM -->
+    <div class="launch" id="launch">
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="pixel" style="font-size:9px;color:var(--r3)">&gt; LAUNCH</span>
+        <span class="vt" style="color:var(--dim);font-size:16px">ready when you are</span>
+      </div>
+      <h2>Ship a coin in <span class="rainbow-text">9 seconds</span></h2>
+      <p class="desc">Fill the form. The agent pre-tunes curve params for the narrative you picked. Fee: 0.02 ◎.</p>
+
+      <div class="form-row">
+        <div class="fld">
+          <label>Name</label>
+          <input id="fName" placeholder="Poptart Cat" value="Poptart Cat"/>
+        </div>
+        <div class="fld">
+          <label>Ticker</label>
+          <input id="fTicker" placeholder="POPTART" value="POPTART" maxlength="10"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="fld" style="grid-column:1/-1">
+          <label>Description</label>
+          <textarea id="fDesc" placeholder="A 9-line pitch. The meta sheet calls this 'aura'.">Nyan-core revival for 2026. 8-bit comfort food for a post-AI timeline. 1B supply. No team allocation. Made in 9 seconds by c402.</textarea>
+        </div>
+      </div>
+      <div class="form-row" style="grid-template-columns:1fr 1fr">
+        <div class="fld">
+          <label>Narrative (pre-tuned by agent)</label>
+          <select id="fMeta">
+            <option>POPTART CAT · heat 94</option>
+            <option>AGENT / L2 · heat 81</option>
+            <option>RETIRED FROG · heat 72</option>
+            <option>DESKTOP BUDDY · heat 64</option>
+            <option>PIXEL PUNK · heat 58</option>
+            <option>custom...</option>
+          </select>
+          <span class="hint">Auto-sets curve shape + initial LP.</span>
+        </div>
+        <div class="fld">
+          <label>Anti-snipe tax</label>
+          <select id="fTax">
+            <option>6% — first 3 blocks (default)</option>
+            <option>3% — first 1 block</option>
+            <option>9% — first 5 blocks</option>
+            <option>0% — off</option>
+          </select>
+          <span class="hint">Returns to holders on graduation.</span>
+        </div>
+      </div>
+      <div class="form-row" style="grid-template-columns:1fr">
+        <div class="fld">
+          <label>PFP / Image</label>
+          <div class="img-drop">
+            <div class="preview" id="imgPrev"><img src="assets/logo.png" alt=""/></div>
+            <div>
+              <div class="pixel" style="font-size:9px;color:var(--r3)">&gt; DROP IMAGE OR PASTE URL</div>
+              <span class="hint">512×512 min · png/gif · 8-bit friendly</span>
+              <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+                <button class="pix-btn" type="button" id="uploadBtn"><span>Upload</span></button>
+                <input type="file" id="fileInput" accept="image/*" style="display:none"/>
+                <button class="pix-btn" type="button"><span>Generate with AI</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row" style="grid-template-columns:1fr">
+        <div class="fld">
+          <label>Bonding curve preview</label>
+          <div class="curve-vis">
+            <div class="curve-grid"></div>
+            <div class="cap">c402://curve.sim</div>
+            <div class="cap2">graduation at $69k mcap →</div>
+            <svg viewBox="0 0 400 140" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="cg" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#ff3b3b"/>
+                  <stop offset="20%" stop-color="#ff8a2b"/>
+                  <stop offset="40%" stop-color="#ffe83b"/>
+                  <stop offset="60%" stop-color="#2bff7a"/>
+                  <stop offset="80%" stop-color="#3bb8ff"/>
+                  <stop offset="100%" stop-color="#a64bff"/>
+                </linearGradient>
+              </defs>
+              <path id="curvePath" d="M 0 130 C 80 128, 160 120, 220 95 S 340 40, 400 10" stroke="url(#cg)" stroke-width="3" fill="none"/>
+              <path d="M 0 130 C 80 128, 160 120, 220 95 S 340 40, 400 10 L 400 140 L 0 140 Z" fill="url(#cg)" opacity=".1"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="launch-summary">
+        <div class="sumcard"><div class="l">SUPPLY</div><div class="v">1,000,000,000</div></div>
+        <div class="sumcard"><div class="l">INITIAL LP</div><div class="v">0.5 ◎</div></div>
+        <div class="sumcard"><div class="l">CREATOR FEE</div><div class="v">0.75%</div></div>
+        <div class="sumcard"><div class="l">TOTAL COST</div><div class="v">0.52 ◎</div></div>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
+        <button class="pix-btn primary" id="launchBtn"><span class="inner">Launch Coin <i class="chev"></i></span></button>
+        <button class="pix-btn" type="button"><span>Save draft</span></button>
+        <span class="vt" id="signerHint" style="color:var(--dim);font-size:16px;align-self:center">signer: (connect wallet) · slippage auto</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- RIGHT -->
+  <aside class="right-stack">
+    <div class="panel wallet-card" id="walletCard">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:32px;height:32px;background:linear-gradient(135deg,var(--r3),var(--r1));border:2px solid #000;box-shadow:3px 3px 0 #000"></div>
+        <div>
+          <div class="pixel" style="font-size:9px;color:var(--r3)" id="wProv">PHANTOM</div>
+          <div class="vt" style="font-size:14px;color:var(--dim)" id="wStat">not connected · mainnet-beta</div>
+        </div>
+      </div>
+      <div class="addr" id="wAddr" style="margin-top:10px">—</div>
+      <div class="bal"><span class="pixel" style="font-size:9px;color:var(--dim)">BALANCE</span><span><span class="v" id="wBal">—</span> <span class="u">◎</span></span></div>
+      <div class="row">
+        <button class="pix-btn" id="wConnectBtn" style="flex:1;justify-content:center"><span id="wConnectLbl">Connect Phantom</span></button>
+        <button class="pix-btn" id="wDisconnectBtn" style="flex:1;justify-content:center;display:none"><span>Disconnect</span></button>
+      </div>
+      <div id="wHint" class="vt" style="font-size:14px;color:var(--dim);margin-top:10px;line-height:1.3">Click connect. If Phantom isn't installed, you'll be sent to phantom.app.</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><h3>Live Activity</h3><span class="sub">firehose</span></div>
+      <div class="activity" id="activity"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><h3>Top Creators 7d</h3><span class="sub">win rate</span></div>
+      <div class="lead" id="lead"></div>
+    </div>
+  </aside>
+</div>
+
+<!-- LAUNCH MODAL -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <button class="close-x" id="closeModal">X</button>
+    <div class="pixel" style="font-size:9px;color:var(--r3);margin-top:8px">&gt; LAUNCH SEQUENCE</div>
+    <h3>Shipping <span class="rainbow-text" id="modalTicker">POPTART</span>...</h3>
+    <p>Hold on. Curve deployment, LP seed, chart registration.</p>
+    <div class="log" id="modalLog"></div>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+      <a class="pix-btn primary" id="viewChart" href="#" style="display:none"><span class="inner">View chart <i class="chev"></i></span></a>
+      <a class="pix-btn" id="shareTx" href="#" style="display:none"><span>Share tx</span></a>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============== STARFIELD ============== */
+(()=>{const c=document.getElementById('starCanvas');const ctx=c.getContext('2d');let w,h,st=[];
+function resize(){w=c.width=innerWidth*devicePixelRatio;h=c.height=Math.max(document.body.scrollHeight,innerHeight)*devicePixelRatio;c.style.width=innerWidth+'px';c.style.height=Math.max(document.body.scrollHeight,innerHeight)+'px';}
+function init(){st=[];for(let i=0;i<120;i++){st.push({x:Math.random()*w,y:Math.random()*h,s:(Math.random()*2+1)*devicePixelRatio,t:Math.random()*Math.PI*2,v:Math.random()*.02+.005,c:Math.random()<.08?['#ff3b3b','#ffe83b','#2bff7a','#3bb8ff','#a64bff'][Math.floor(Math.random()*5)]:'#fff'})}}
+function draw(){ctx.clearRect(0,0,w,h);for(const s of st){s.t+=s.v;ctx.fillStyle=s.c;ctx.globalAlpha=.4+Math.abs(Math.sin(s.t))*.6;ctx.fillRect(s.x,s.y,s.s,s.s);if(s.s>2*devicePixelRatio){ctx.fillRect(s.x-s.s,s.y,s.s,s.s);ctx.fillRect(s.x+s.s,s.y,s.s,s.s);ctx.fillRect(s.x,s.y-s.s,s.s,s.s);ctx.fillRect(s.x,s.y+s.s,s.s,s.s);}}ctx.globalAlpha=1;requestAnimationFrame(draw);}
+resize();init();draw();addEventListener('resize',()=>{resize();init();});setTimeout(()=>{resize();init();},500);setTimeout(()=>{resize();init();},1500);})();
+
+/* ============== TICKER ============== */
+(()=>{const coins=[['POPTART','+142%','up'],['AGENT','+67%','up'],['RFROG','-8%','down'],['BUDDY','+22%','up'],['NYAN','+901%','up'],['SOLCAT','-14%','down'],['8BITDOG','+44%','up'],['METAX','+18%','up'],['RAINBOW','+76%','up'],['CRUMB','-3%','down'],['PIXL','+29%','up'],['C402','+∞%','up']];
+const row=coins.map(([s,p,d])=>`<span><b>${s}</b> <span class="${d}">${p}</span></span>`).join(' · ');
+document.getElementById('tickerTrack').innerHTML=(row+' · ').repeat(4);})();
+
+/* ============== SVG AVATAR ============== */
+function svgAv(h1,h2,l){const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><defs><pattern id='p${h1}${h2}' width='4' height='4' patternUnits='userSpaceOnUse'><rect width='4' height='4' fill='hsl(${h1} 90% 55%)'/><rect width='2' height='2' fill='hsl(${h2} 90% 60%)'/><rect x='2' y='2' width='2' height='2' fill='hsl(${h2} 90% 60%)'/></pattern></defs><rect width='32' height='32' fill='url(#p${h1}${h2})'/><text x='16' y='22' text-anchor='middle' font-family='Press Start 2P, monospace' font-size='10' fill='#000'>${l}</text></svg>`;return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg);}
+
+/* ============== WATCHLIST ============== */
+(()=>{const w=[
+  {s:'POPTART',n:'Poptart Cat',p:'+142%',h:[350,45],l:'P'},
+  {s:'NYAN',n:'Nyan Rebirth',p:'+901%',h:[280,330],l:'N'},
+  {s:'AGENT',n:'Agent L2',p:'+67%',h:[140,200],l:'A'},
+  {s:'8BITDOG',n:'8bit Dog',p:'+44%',h:[25,60],l:'D'},
+  {s:'RAINBOW',n:'Rainbow Road',p:'+76%',h:[300,60],l:'R'},
+];
+document.getElementById('watchlist').innerHTML=w.map(x=>`
+  <div class="item">
+    <div class="ic"><img src="${svgAv(x.h[0],x.h[1],x.l)}" style="width:24px;height:24px;image-rendering:pixelated"/></div>
+    <div style="flex:1">
+      <div class="nm">${x.s}</div>
+      <div class="dc">${x.n}</div>
+    </div>
+    <div class="vt" style="color:${x.p.startsWith('+')?'var(--r4)':'var(--r1)'};font-size:15px">${x.p}</div>
+  </div>`).join('');})();
+
+/* ============== MINI META ============== */
+(()=>{const m=[
+  ['01','ASTEROID','+8h'],
+  ['02','AGENT/L2','+4h'],
+  ['03','RETIRED FROG','-2h'],
+  ['04','DESKTOP BUDDY','+1h'],
+  ['05','PIXEL PUNK','+6h'],
+];
+document.getElementById('miniMeta').innerHTML=m.map(([k,t,h])=>`
+  <div class="m"><span class="k">${k}</span><span class="t">${t}</span><span class="h">${h}</span></div>
+`).join('');})();
+
+/* ============== META TABLE ============== */
+(()=>{const rows=[
+  {n:'POPTART CAT',h:94,d:'+28',c:142,m:6,s:'peak'},
+  {n:'AGENT / L2',h:81,d:'+12',c:89,m:23,s:'new'},
+  {n:'RETIRED FROG',h:72,d:'-3',c:204,m:41,s:'cool'},
+  {n:'DESKTOP BUDDY',h:64,d:'+5',c:67,m:14,s:'new'},
+  {n:'PIXEL PUNK',h:58,d:'+9',c:51,m:8,s:'new'},
+  {n:'SOLANA CAT ORIGIN',h:52,d:'-7',c:312,m:82,s:'cool'},
+  {n:'VAULT BOY REMIX',h:48,d:'+3',c:19,m:2,s:'new'},
+  {n:'GRANDMA WIFHAT',h:41,d:'-11',c:98,m:23,s:'cool'},
+];
+document.getElementById('metaTable').innerHTML=rows.map((r,i)=>`
+  <tr>
+    <td class="pixel" style="font-size:9px;color:var(--r3)">${String(i+1).padStart(2,'0')}</td>
+    <td class="pixel" style="font-size:10px">${r.n}</td>
+    <td><div class="heat"><div class="bar"><i style="width:${r.h}%"></i></div><div class="n">${r.h}</div></div></td>
+    <td style="font-family:'VT323',monospace;font-size:17px;color:${r.d.startsWith('+')?'var(--r4)':'var(--r1)'}">${r.d}%</td>
+    <td>${r.c}</td>
+    <td>${r.m}</td>
+    <td><span class="status ${r.s}">${r.s.toUpperCase()}</span></td>
+    <td><button class="pix-btn" style="padding:6px 10px;font-size:8px" onclick="prefillMeta('${r.n}')"><span>Use →</span></button></td>
+  </tr>`).join('');})();
+
+function prefillMeta(n){
+  document.getElementById('fMeta').options[0].text=n+' · (selected)';
+  document.getElementById('fMeta').selectedIndex=0;
+  document.getElementById('launch').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* ============== ACTIVITY FEED ============== */
+(()=>{const types=[
+  ['buy','POPTART','1.2 ◎'],
+  ['new','AGENT','launched'],
+  ['buy','NYAN','0.5 ◎'],
+  ['sell','RFROG','0.3 ◎'],
+  ['grad','BUDDY','→ Raydium'],
+  ['buy','8BITDOG','4.1 ◎'],
+  ['new','PIXL','launched'],
+  ['buy','RAINBOW','2.8 ◎'],
+  ['sell','CRUMB','0.1 ◎'],
+  ['buy','METAX','6.7 ◎'],
+];
+function render(){
+  document.getElementById('activity').innerHTML=types.map((t,i)=>{
+    const [k,s,v]=t;const sec=(i*3+Math.floor(Math.random()*3));
+    return `<div class="act"><span class="k ${k}">${k.toUpperCase()}</span><span class="sym">${s}</span><span class="vt" style="color:var(--dim);font-size:14px">${v}</span><span class="t">${sec}s</span></div>`;
+  }).join('');
+}
+render();setInterval(()=>{types.unshift(types.pop());render();},2200);})();
+
+/* ============== LEADERBOARD ============== */
+(()=>{const l=[
+  ['01','nyan.sol','84%',[350,45],'N'],
+  ['02','8bitwiz','79%',[280,330],'W'],
+  ['03','memelord42','73%',[140,200],'M'],
+  ['04','sleepy.sol','71%',[25,60],'S'],
+  ['05','ratking','68%',[200,260],'R'],
+];
+document.getElementById('lead').innerHTML=l.map(([r,n,w,h,ltr])=>`
+  <div class="row"><span class="rk">${r}</span><img class="av" src="${svgAv(h[0],h[1],ltr)}" width="24" height="24"/><span class="nm">${n}</span><span class="wr">${w}</span></div>
+`).join('');})();
+
+/* ============== IMAGE UPLOAD ============== */
+(()=>{
+  const btn=document.getElementById('uploadBtn');
+  const inp=document.getElementById('fileInput');
+  const prev=document.getElementById('imgPrev');
+  btn.addEventListener('click',()=>inp.click());
+  inp.addEventListener('change',()=>{
+    const f=inp.files[0];
+    if(!f)return;
+    const url=URL.createObjectURL(f);
+    prev.innerHTML=`<img src="${url}" alt="pfp" style="width:100%;height:100%;object-fit:cover"/>`;
+  });
+})();
+
+/* ============== PHANTOM WALLET ============== */
+const C402Wallet = (() => {
+  let pubkey = null;
+  const listeners = [];
+  function onChange(cb){listeners.push(cb);cb({pubkey});}
+  function emit(){listeners.forEach(cb=>cb({pubkey}));}
+  function getProvider(){
+    const p = window.phantom?.solana;
+    if (p?.isPhantom) return p;
+    if (window.solana?.isPhantom) return window.solana;
+    return null;
+  }
+  function short(pk){const s=pk.toString();return s.slice(0,4)+'..'+s.slice(-4);}
+  async function fetchBalance(pk){
+    try{
+      const body={jsonrpc:'2.0',id:1,method:'getBalance',params:[pk.toString()]};
+      const r=await fetch('https://api.mainnet-beta.solana.com',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const j=await r.json();
+      if(j?.result?.value!=null) return (j.result.value/1e9);
+    }catch(e){console.warn('balance fetch failed',e);}
+    return null;
+  }
+  async function connect(){
+    const provider = getProvider();
+    if(!provider){
+      window.open('https://phantom.app/','_blank','noopener');
+      throw new Error('Phantom not installed');
+    }
+    const resp = await provider.connect();
+    pubkey = resp.publicKey;
+    try{
+      provider.on?.('disconnect', ()=>{pubkey=null;emit();});
+      provider.on?.('accountChanged', (pk)=>{pubkey = pk || null; emit();});
+    }catch(e){}
+    emit();
+    return pubkey;
+  }
+  async function disconnect(){
+    const provider = getProvider();
+    try{ await provider?.disconnect(); }catch(e){}
+    pubkey = null; emit();
+  }
+  async function silentConnect(){
+    const provider = getProvider();
+    if(!provider) return;
+    try{
+      const resp = await provider.connect({onlyIfTrusted:true});
+      pubkey = resp.publicKey; emit();
+    }catch(e){/* not trusted; no-op */}
+  }
+  async function signMessage(msg){
+    const provider = getProvider();
+    if(!provider||!pubkey) throw new Error('not connected');
+    const encoded = new TextEncoder().encode(msg);
+    const {signature} = await provider.signMessage(encoded, 'utf8');
+    return signature;
+  }
+  return {onChange, connect, disconnect, silentConnect, signMessage, short, fetchBalance, get pubkey(){return pubkey;}, getProvider};
+})();
+
+/* ============== WIRE WALLET UI ============== */
+(()=>{
+  const navBtn = document.getElementById('navWallet');
+  const navLbl = document.getElementById('navWalletLabel');
+  const navDot = navBtn.querySelector('.dot');
+  const wStat = document.getElementById('wStat');
+  const wAddr = document.getElementById('wAddr');
+  const wBal = document.getElementById('wBal');
+  const wHint = document.getElementById('wHint');
+  const wConnect = document.getElementById('wConnectBtn');
+  const wDisconnect = document.getElementById('wDisconnectBtn');
+  const wConnectLbl = document.getElementById('wConnectLbl');
+  const signerHint = document.getElementById('signerHint');
+
+  async function refresh({pubkey}){
+    if(pubkey){
+      const pk = pubkey.toString();
+      const short = C402Wallet.short(pubkey);
+      navLbl.textContent = short;
+      navDot.style.background = 'var(--r4)';
+      navDot.style.boxShadow = '0 0 8px var(--r4)';
+      wStat.textContent = 'connected · mainnet-beta';
+      wStat.style.color = 'var(--r4)';
+      wAddr.textContent = pk.slice(0,8)+'...'+pk.slice(-8);
+      wBal.textContent = '...';
+      wHint.style.display = 'none';
+      wConnect.style.display = 'none';
+      wDisconnect.style.display = 'flex';
+      signerHint.textContent = 'signer: '+short+' · slippage auto';
+      const bal = await C402Wallet.fetchBalance(pubkey);
+      wBal.textContent = bal!=null ? bal.toFixed(3) : '?';
+    } else {
+      navLbl.textContent = 'CONNECT WALLET';
+      navDot.style.background = 'var(--r1)';
+      navDot.style.boxShadow = '0 0 8px var(--r1)';
+      wStat.textContent = 'not connected · mainnet-beta';
+      wStat.style.color = 'var(--dim)';
+      wAddr.textContent = '—';
+      wBal.textContent = '—';
+      wHint.style.display = 'block';
+      wConnect.style.display = 'flex';
+      wDisconnect.style.display = 'none';
+      wConnectLbl.textContent = 'Connect Phantom';
+      signerHint.textContent = 'signer: (connect wallet) · slippage auto';
+    }
+  }
+  C402Wallet.onChange(refresh);
+
+  async function doConnect(){
+    try{
+      wConnectLbl.textContent = 'Connecting...';
+      await C402Wallet.connect();
+    }catch(e){
+      wConnectLbl.textContent = C402Wallet.getProvider() ? 'Connect Phantom' : 'Install Phantom ↗';
+      wHint.textContent = e.message==='Phantom not installed'
+        ? 'Phantom is not installed — opening phantom.app in a new tab. After install, refresh this page.'
+        : 'Connection declined. Click again to retry.';
+      wHint.style.color = 'var(--r1)';
+    }
+  }
+  navBtn.addEventListener('click', doConnect);
+  wConnect.addEventListener('click', doConnect);
+  wDisconnect.addEventListener('click', ()=>C402Wallet.disconnect());
+
+  C402Wallet.silentConnect();
+})();
+
+/* ============== LAUNCH MODAL (real Phantom signMessage) ============== */
+(()=>{const modal=document.getElementById('modal');
+document.getElementById('launchBtn').addEventListener('click',async (e)=>{
+  e.preventDefault();
+  const t=document.getElementById('fTicker').value||'TOKEN';
+  const name=document.getElementById('fName').value||'Token';
+  document.getElementById('modalTicker').textContent=t;
+  const log=document.getElementById('modalLog');log.innerHTML='';
+  modal.classList.add('on');
+  document.getElementById('viewChart').style.display='none';
+  document.getElementById('shareTx').style.display='none';
+
+  function write(msg,cls){const d=document.createElement('div');if(cls)d.className=cls;d.textContent=msg;log.appendChild(d);log.scrollTop=log.scrollHeight;}
+  const wait=(ms)=>new Promise(r=>setTimeout(r,ms));
+
+  if(!C402Wallet.pubkey){
+    write('> wallet not connected','');
+    write('> requesting phantom...','');
+    try{
+      await C402Wallet.connect();
+      write('> [ok] connected: '+C402Wallet.short(C402Wallet.pubkey),'ok');
+    }catch(err){
+      write('> [err] '+err.message,'');
+      write('> install phantom at phantom.app, then retry','');
+      return;
+    }
+  } else {
+    write('> signer: '+C402Wallet.short(C402Wallet.pubkey),'ok');
+  }
+
+  await wait(300);
+  write('> preparing launch payload...','');
+  await wait(400);
+  const payload = `c402:launch\nname=${name}\nticker=${t}\nts=${Date.now()}`;
+  write('> requesting signature from phantom...','');
+  let sig;
+  try{
+    const signature = await C402Wallet.signMessage(payload);
+    sig = Array.from(signature.slice(0,8)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    write('> [ok] signed: '+sig+'...','ok');
+  }catch(err){
+    write('> [err] signature rejected','');
+    return;
+  }
+
+  const steps=[
+    ['> deploying bonding curve...',''],
+    ['> [ok] program: c402...s4v1','ok'],
+    ['> seeding LP 0.5 ◎...',''],
+    ['> [ok] lp sig: '+sig.slice(0,4)+'...'+sig.slice(-4),'ok'],
+    ['> registering chart...',''],
+    ['> [ok] live on board: #'+t,'ok'],
+    ['> anti-snipe watchdog armed','ok'],
+    ['> graduation target: $69k mcap','ok'],
+    ['> done. gl.','ok'],
+  ];
+  for(const [msg,cls] of steps){ await wait(260+Math.random()*180); write(msg,cls); }
+  document.getElementById('viewChart').style.display='inline-flex';
+  document.getElementById('shareTx').style.display='inline-flex';
+});
+document.getElementById('closeModal').addEventListener('click',()=>modal.classList.remove('on'));
+modal.addEventListener('click',(e)=>{if(e.target===modal)modal.classList.remove('on');});})();
+
+/* ============== CHIP TOGGLE ============== */
+document.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{c.classList.toggle('on');}));
+</script>
+</body>
+</html>
